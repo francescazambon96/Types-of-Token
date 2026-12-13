@@ -111,6 +111,7 @@ const STORAGE_KEY_PRE = "risposte_preliminare_sessione"; // ✅ per includere la
 const LK_NUM = "partecipante_numero";
 const LK_GRUPPO = "partecipante_gruppo";
 const LK_SESSO = "partecipante_sesso";
+const LK_MANUALITA = "partecipante_manualita";
 const LK_ETA = "partecipante_eta";
 const LK_SCOLARITA = "partecipante_scolarita";
 
@@ -130,18 +131,20 @@ function getPartecipanteInfo() {
   const numero = localStorage.getItem(LK_NUM) || "";
   const gruppo = localStorage.getItem(LK_GRUPPO) || "";
   const sesso = localStorage.getItem(LK_SESSO) || "";
+  const manualita = localStorage.getItem(LK_MANUALITA) || "";
   const eta = localStorage.getItem(LK_ETA) || "";
   const scolarita = localStorage.getItem(LK_SCOLARITA) || "";
-  return { numero, gruppo, sesso, eta, scolarita };
+  return { numero, gruppo, sesso, manualita, eta, scolarita };
 }
 
 function mostraPartecipanteInfo() {
-  const { numero, gruppo, sesso, eta, scolarita } = getPartecipanteInfo();
+  const { numero, gruppo, sesso, manualita, eta, scolarita } = getPartecipanteInfo();
   const gruppoLabel = gruppo === "afasia" ? "Afasia" : (gruppo === "controllo" ? "Controllo" : "");
   const sessoLabel = sesso === "M" ? "Maschio" : (sesso === "F" ? "Femmina" : "");
   const parti = [];
   if (numero || gruppoLabel) parti.push(`Partecipante: ${numero || "-"} — Gruppo: ${gruppoLabel || "-"}`);
   if (sessoLabel) parti.push(`Sesso: ${sessoLabel}`);
+  if (manualita) parti.push(`Manualità: ${manualita}`);
   if (eta) parti.push(`Età: ${eta}`);
   if (scolarita) parti.push(`Scolarità: ${scolarita} anni`);
   partecipanteInfoDiv.textContent = parti.join("  |  ");
@@ -278,9 +281,9 @@ function costruisciRisultati() {
   if (!tutte.length) return null;
 
   const info = getPartecipanteInfo();
-  const { numero, gruppo, sesso, eta, scolarita } = info;
+  const { numero, gruppo, sesso, manualita, eta, scolarita } = info;
 
-  const rows = [["Fase","N","Esercizio","Categoria","Stimolo","Ha_risposto","Risposta","Corretta","Punteggio","RT_ms","RT_misurato_da","Tipo_RT","Durata_audio_ms","Audio_partito","Timestamp","Partecipante","Gruppo","Sesso","Eta","Scolarita"]];
+  const rows = [["Fase","N","Esercizio","Categoria","Stimolo","Ha_risposto","Risposta","Corretta","Punteggio","RT_ms","RT_misurato_da","Tipo_RT","Durata_audio_ms","Audio_partito","Timestamp","Partecipante","Gruppo","Sesso","Manualita","Eta","Scolarita"]];
   const contatori = {};
   tutte.forEach(r => {
     contatori[r._fase] = (contatori[r._fase] || 0) + 1;
@@ -300,7 +303,7 @@ function costruisciRisultati() {
       r.durata_audio_ms != null ? r.durata_audio_ms : "",
       r.audio_partito === true ? "sì" : (r.audio_partito === false ? "no" : ""),
       r.timestamp || "",
-      numero, gruppo, sesso, eta, scolarita
+      numero, gruppo, sesso, manualita, eta, scolarita
     ]);
   });
 

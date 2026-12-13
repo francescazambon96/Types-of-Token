@@ -120,6 +120,7 @@
   const LK_NUM = "partecipante_numero";
   const LK_GRUPPO = "partecipante_gruppo";
   const LK_SESSO = "partecipante_sesso";
+  const LK_MANUALITA = "partecipante_manualita";
   const LK_ETA = "partecipante_eta";
   const LK_SCOLARITA = "partecipante_scolarita";
 
@@ -137,18 +138,20 @@
     const numero = localStorage.getItem(LK_NUM) || "";
     const gruppo = localStorage.getItem(LK_GRUPPO) || "";
     const sesso = localStorage.getItem(LK_SESSO) || "";
+    const manualita = localStorage.getItem(LK_MANUALITA) || "";
     const eta = localStorage.getItem(LK_ETA) || "";
     const scolarita = localStorage.getItem(LK_SCOLARITA) || "";
-    return { numero, gruppo, sesso, eta, scolarita };
+    return { numero, gruppo, sesso, manualita, eta, scolarita };
   }
 
   function mostraPartecipanteInfo() {
-    const { numero, gruppo, sesso, eta, scolarita } = getPartecipanteInfo();
+    const { numero, gruppo, sesso, manualita, eta, scolarita } = getPartecipanteInfo();
     const gruppoLabel = gruppo === "afasia" ? "Afasia" : (gruppo === "controllo" ? "Controllo" : "");
     const sessoLabel = sesso === "M" ? "Maschio" : (sesso === "F" ? "Femmina" : "");
     const parti = [];
     if (numero || gruppoLabel) parti.push(`Partecipante: ${numero || "-"} — Gruppo: ${gruppoLabel || "-"}`);
     if (sessoLabel) parti.push(`Sesso: ${sessoLabel}`);
+    if (manualita) parti.push(`Manualità: ${manualita}`);
     if (eta) parti.push(`Età: ${eta}`);
     if (scolarita) parti.push(`Scolarità: ${scolarita} anni`);
     partecipanteInfoDiv.textContent = parti.join("  |  ");
@@ -271,10 +274,10 @@
       return;
     }
 
-    const { numero, gruppo, sesso, eta, scolarita } = getPartecipanteInfo();
+    const { numero, gruppo, sesso, manualita, eta, scolarita } = getPartecipanteInfo();
 
     const header = [
-      "N","Esercizio","Categoria","Stimolo","Ha_risposto","Risposta","Corretta","Punteggio","Tempo_reazione_ms","Tempo_da_inizio_audio_ms","Durata_audio_ms","Audio_partito","Timestamp","Partecipante","Gruppo","Sesso","Eta","Scolarita"
+      "N","Esercizio","Categoria","Stimolo","Ha_risposto","Risposta","Corretta","Punteggio","Tempo_reazione_ms","Tempo_da_inizio_audio_ms","Durata_audio_ms","Audio_partito","Timestamp","Partecipante","Gruppo","Sesso","Manualita","Eta","Scolarita"
     ];
 
     const rows = [header];
@@ -297,6 +300,7 @@
         numero,
         gruppo,
         sesso,
+        manualita,
         eta,
         scolarita
       ]);

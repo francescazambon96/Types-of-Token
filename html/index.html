@@ -228,6 +228,13 @@
       <label><input type="radio" name="sesso" value="F"> Femmina</label>
     </div>
 
+    <label>Manualità</label>
+    <div class="gruppo-row">
+      <label><input type="radio" name="manualita" value="destra"> Destra</label>
+      <label><input type="radio" name="manualita" value="sinistra"> Sinistra</label>
+      <label><input type="radio" name="manualita" value="ambidestra"> Ambidestra</label>
+    </div>
+
     <div class="campo-row">
       <div>
         <label for="eta">Età</label>
@@ -682,6 +689,7 @@ const LK = {
   numPartecipante:"partecipante_numero",
   gruppo:"partecipante_gruppo",
   sesso:"partecipante_sesso",
+  manualita:"partecipante_manualita",
   eta:"partecipante_eta",
   scolarita:"partecipante_scolarita"
 };
@@ -904,6 +912,7 @@ function leggiSessioneCorrente(){
       numero: localStorage.getItem(LK.numPartecipante),
       gruppo: localStorage.getItem(LK.gruppo),
       sesso: localStorage.getItem(LK.sesso),
+      manualita: localStorage.getItem(LK.manualita),
       eta: localStorage.getItem(LK.eta),
       scolarita: localStorage.getItem(LK.scolarita)
     },
@@ -964,10 +973,12 @@ function renderSetup(){
     const gruppo = gruppoEl ? gruppoEl.value : null;
     const sessoEl = document.querySelector('input[name="sesso"]:checked');
     const sesso = sessoEl ? sessoEl.value : null;
+    const manualitaEl = document.querySelector('input[name="manualita"]:checked');
+    const manualita = manualitaEl ? manualitaEl.value : null;
     const eta = etaEl.value.trim();
     const scolarita = scolaritaEl.value.trim();
 
-    if(!numero || !gruppo || !sesso || !eta || !scolarita){
+    if(!numero || !gruppo || !sesso || !manualita || !eta || !scolarita){
       setupErrorEl.textContent = "Compila tutti i campi prima di continuare.";
       setupErrorEl.style.display="block";
       return;
@@ -976,6 +987,7 @@ function renderSetup(){
     localStorage.setItem(LK.numPartecipante, numero);
     localStorage.setItem(LK.gruppo, gruppo);
     localStorage.setItem(LK.sesso, sesso);
+    localStorage.setItem(LK.manualita, manualita);
     localStorage.setItem(LK.eta, eta);
     localStorage.setItem(LK.scolarita, scolarita);
 
@@ -1275,6 +1287,7 @@ function continua(){
     localStorage.removeItem(LK.numPartecipante);
     localStorage.removeItem(LK.gruppo);
     localStorage.removeItem(LK.sesso);
+    localStorage.removeItem(LK.manualita);
     localStorage.removeItem(LK.eta);
     localStorage.removeItem(LK.scolarita);
     renderSetup();
