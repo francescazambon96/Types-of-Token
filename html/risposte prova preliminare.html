@@ -129,7 +129,15 @@
   const perCatDiv = document.getElementById("perCategoria");
   const partecipanteInfoDiv = document.getElementById("partecipanteInfo");
 
-  const risposte = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+  // ✅ memoria principale + copia di riserva: usa quella piu' completa
+  function leggiLista(chiave){
+    let a = [];
+    try{ const x = JSON.parse(localStorage.getItem(chiave) || "[]"); if(Array.isArray(x)) a = x; }catch(e){}
+    try{ const y = JSON.parse(sessionStorage.getItem("riserva_" + chiave) || "[]"); if(Array.isArray(y) && y.length > a.length) a = y; }catch(e){}
+    return a;
+  }
+
+  const risposte = leggiLista(STORAGE_KEY);
 
   /* =========================
      DATI PARTECIPANTE
@@ -258,6 +266,7 @@
   function cancella() {
     if (confirm("Vuoi cancellare tutte le risposte della prova preliminare?")) {
       localStorage.removeItem(STORAGE_KEY);
+      try{ sessionStorage.removeItem("riserva_" + STORAGE_KEY); }catch(e){}
       location.reload();
     }
   }

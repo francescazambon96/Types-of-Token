@@ -737,6 +737,9 @@ frameEl.addEventListener("load", () => {
     const doc = frameEl.contentDocument;
     if (!doc || doc.location.href === "about:blank") return;
 
+    // ✅ protegge il salvataggio delle risposte: se la memoria da' errore, la risposta va in una copia di riserva
+    try{ proteggiMemoriaFrase(frameEl.contentWindow); }catch(e){}
+
     const st = doc.createElement("style");
     st.textContent = "html,body{touch-action:none;overscroll-behavior:none;overflow:hidden;} body{position:fixed;inset:0;width:100%;height:100dvh;}";
     doc.head.appendChild(st);
@@ -753,6 +756,75 @@ frameEl.addEventListener("load", () => {
     }, true);
   } catch (e) {}
 });
+// ✅ SALVATAGGIO PROTETTO DELLE RISPOSTE
+// Le pagine delle frasi salvano le risposte con localStorage. Se la memoria da' errore (piena o dati rovinati)
+// "Prossima frase" non rispondeva piu'. Qui la scrittura viene intercettata:
+//  - se la scrittura fallisce, la risposta va in una copia di riserva (sessionStorage + memoria della pagina)
+//  - quando si rileggono le risposte si usa la copia piu' completa (quella con piu' risposte)
+//  - se i dati salvati sono rovinati, vengono messi da parte (non cancellati) e si riparte da un elenco nuovo
+const CHIAVI_RISPOSTE = ["risposte_sessione", "risposte_preliminare_sessione"];
+const riservaMem = {};
+
+function contaElementi(testo){
+  try{ const a = JSON.parse(testo); return Array.isArray(a) ? a.length : -1; }catch(e){ return -1; }
+}
+
+function leggiRiserva(k){
+  let migliore = riservaMem[k] || null;
+  try{
+    const s = sessionStorage.getItem("riserva_" + k);
+    if(s && contaElementi(s) > contaElementi(migliore || "")) migliore = s;
+  }catch(e){}
+  return migliore;
+}
+
+function mettiInRiserva(k, valore){
+  riservaMem[k] = valore;
+  try{ sessionStorage.setItem("riserva_" + k, valore); }catch(e){}
+  try{ sessionStorage.setItem("riserva_usata", "1"); }catch(e){}
+  try{ logAudio("salvataggio_riserva", { chiave: k }); }catch(e){}
+}
+
+function proteggiMemoriaFrase(win){
+  const S = win.Storage && win.Storage.prototype;
+  if(!S || S.__protetto) return;
+  const origGet = S.getItem, origSet = S.setItem;
+  const giaMessoDaParte = {};
+
+  S.getItem = function(k){
+    let v = origGet.call(this, k);
+    if(this !== win.localStorage || CHIAVI_RISPOSTE.indexOf(k) < 0) return v;
+
+    if(v !== null && contaElementi(v) < 0){
+      // dati rovinati: copia messa da parte, mai cancellata
+      if(!giaMessoDaParte[k]){
+        giaMessoDaParte[k] = true;
+        const nome = "rovinato_" + k + "_" + Date.now();
+        try{ origSet.call(this, nome, v); }
+        catch(e){ try{ sessionStorage.setItem(nome, v); }catch(e2){} }
+        try{ sessionStorage.setItem("riserva_usata", "1"); }catch(e3){}
+      }
+      v = null;
+    }
+    const r = leggiRiserva(k);
+    if(r && contaElementi(r) > contaElementi(v || "")) return r;
+    return v;
+  };
+
+  S.setItem = function(k, valore){
+    try{
+      return origSet.call(this, k, valore);
+    }catch(e){
+      if(this === win.localStorage && CHIAVI_RISPOSTE.indexOf(k) >= 0){
+        mettiInRiserva(k, valore);   // la risposta non si perde e la prova continua
+        return;
+      }
+      throw e;
+    }
+  };
+  S.__protetto = true;
+}
+
 // ✅ diario degli eventi audio (ultimi 150), utile per capire cosa è successo se la prova si inceppa
 function logAudio(ev, extra){
   try{
@@ -906,6 +978,18 @@ function leggiSessioneCorrente(){
     if(v === null) return null;
     try{ return JSON.parse(v); }catch(e){ return v; }
   };
+  // ✅ se una scrittura e' finita nella copia di riserva, l'archivio usa quella (piu' completa)
+  const grezzoCompleto = k => {
+    const v = grezzo(k);
+    const r = leggiRiserva(k);
+    if(r){
+      try{
+        const ra = JSON.parse(r);
+        if(Array.isArray(ra) && (!Array.isArray(v) || ra.length > v.length)) return ra;
+      }catch(e){}
+    }
+    return v;
+  };
   return {
     salvato_il: new Date().toISOString(),
     partecipante: {
@@ -916,8 +1000,8 @@ function leggiSessioneCorrente(){
       eta: localStorage.getItem(LK.eta),
       scolarita: localStorage.getItem(LK.scolarita)
     },
-    risposte_preliminare: grezzo("risposte_preliminare_sessione"),
-    risposte: grezzo("risposte_sessione"),
+    risposte_preliminare: grezzoCompleto("risposte_preliminare_sessione"),
+    risposte: grezzoCompleto("risposte_sessione"),
     diario_audio: grezzo("diario_audio")   // ✅ diario audio di questo partecipante
   };
 }
@@ -948,6 +1032,7 @@ function resetSession(){
   localStorage.removeItem("risposte_preliminare_sessione");
   localStorage.removeItem("diario_audio");   // nuovo partecipante = diario nuovo (il precedente è già nell'archivio)
   sessionStorage.clear();
+  for(const k in riservaMem) delete riservaMem[k];   // anche la copia di riserva del partecipante precedente
 
   const preSeq = shuffle(eserciziPreliminari.slice());
   sessionStorage.setItem(K.pre_seq, JSON.stringify(preSeq));

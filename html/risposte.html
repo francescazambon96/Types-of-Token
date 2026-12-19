@@ -79,6 +79,7 @@
 
   <div class="partecipante-info" id="partecipanteInfo"></div>
   <div class="summary" id="statoSalvataggio" style="font-weight:600"></div>
+  <div class="summary" id="avviso" style="font-weight:600;color:#b71c1c"></div>
   <div class="summary" id="totale"></div>
   <div class="category-summary" id="perCategoria"></div>
 
@@ -121,7 +122,15 @@ const perCatDiv = document.getElementById("perCategoria");
 const partecipanteInfoDiv = document.getElementById("partecipanteInfo");
 const statoDiv = document.getElementById("statoSalvataggio");
 
-const risposteRaw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+// ✅ legge le risposte dalla memoria principale e dalla copia di riserva, e usa quella piu' completa
+function leggiLista(chiave){
+  let a = [];
+  try{ const x = JSON.parse(localStorage.getItem(chiave) || "[]"); if(Array.isArray(x)) a = x; }catch(e){}
+  try{ const y = JSON.parse(sessionStorage.getItem("riserva_" + chiave) || "[]"); if(Array.isArray(y) && y.length > a.length) a = y; }catch(e){}
+  return a;
+}
+
+const risposteRaw = leggiLista(STORAGE_KEY);
 const risposte = risposteRaw.filter(r => r.include_in_punteggio !== false);
 
 /* =========================
@@ -241,8 +250,10 @@ function popolaTabella() {
    CONTROLLI
 ========================= */
 function tornaIndex() {
-  if (!confirm("Hai salvato il file dei risultati? Tornando all'index le risposte verranno cancellate.")) return;
+  if (!confirm("Hai salvato il file dei risultati? Tornando all'index le risposte e la copia di sicurezza verranno cancellate.")) return;
   localStorage.removeItem(STORAGE_KEY);
+  localStorage.removeItem(STORAGE_KEY_PRE);
+  localStorage.removeItem("archivio_sessioni");   // ✅ copia di sicurezza svuotata solo dopo la tua conferma
   sessionStorage.clear();
   location.href = "index.html";
 }
@@ -250,6 +261,7 @@ function tornaIndex() {
 function cancella() {
   if (confirm("Vuoi cancellare tutte le risposte della PROVA?")) {
     localStorage.removeItem(STORAGE_KEY);
+    try{ sessionStorage.removeItem("riserva_" + STORAGE_KEY); }catch(e){}
     location.reload();
   }
 }
@@ -273,7 +285,7 @@ function rtPrincipale(r) {
 }
 
 function costruisciRisultati() {
-  const preliminari = JSON.parse(localStorage.getItem(STORAGE_KEY_PRE) || "[]");
+  const preliminari = leggiLista(STORAGE_KEY_PRE);
   const tutte = [
     ...preliminari.map(r => ({ ...r, _fase: r.fase || "prova preliminare" })),
     ...risposte.map(r => ({ ...r, _fase: r.fase || "prova" }))
@@ -368,6 +380,20 @@ async function scaricaCSV(auto) {
 
 mostraPartecipanteInfo();
 popolaTabella();
+
+// ✅ avviso se durante la prova la memoria del tablet ha dato errore
+(function(){
+  const msg = [];
+  try{
+    if(sessionStorage.getItem("riserva_usata")) msg.push("⚠️ Durante la prova la memoria del tablet ha dato un errore: alcune risposte sono state recuperate dalla copia di riserva. Sono incluse in questa tabella e nel file. Controlla che il numero di righe sia quello atteso e salva subito il file.");
+  }catch(e){}
+  try{
+    for(let i = 0; i < localStorage.length; i++){
+      if((localStorage.key(i) || "").indexOf("rovinato_") === 0){ msg.push("⚠️ Sono stati messi da parte dei dati rovinati (chiavi «rovinato_…»): avvisa chi gestisce l'app."); break; }
+    }
+  }catch(e){}
+  document.getElementById("avviso").textContent = msg.join(" ");
+})();
 // browser: scarica subito il file (se chiede conferma, tocca "Scarica")
 // app dalla Home: NON scarica da sola (coprirebbe la tabella), si salva col pulsante in basso
 if (IN_APP) {
