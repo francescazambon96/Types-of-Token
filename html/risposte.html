@@ -255,6 +255,8 @@ function tornaIndex() {
   localStorage.removeItem(STORAGE_KEY_PRE);
   localStorage.removeItem("archivio_sessioni");   // ✅ copia di sicurezza svuotata solo dopo la tua conferma
   sessionStorage.clear();
+  // ✅ il punto raggiunto e' salvato anche in memoria stabile: va azzerato, altrimenti l'app riproporrebbe questo partecipante
+  ["fase","pre_i","pre_seq","seq","idx","pausa_fatta","pausa_fine"].forEach(k => { try{ localStorage.removeItem("st_" + k); }catch(e){} });
   location.href = "index.html";
 }
 

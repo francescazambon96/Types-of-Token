@@ -705,6 +705,39 @@ const K = {
 };
 
 /* =========================
+   ✅ PUNTO RAGGIUNTO IN MEMORIA STABILE
+   Prima il punto raggiunto (fase, frase, pausa) stava solo in sessionStorage, che iOS svuota quando
+   l'app viene chiusa o il tablet riavviato: alla riapertura sembrava un partecipante nuovo.
+   Ora ogni scrittura va anche in localStorage (chiavi "st_...") e all'avvio viene ripristinata.
+========================= */
+function statoSet(k, v){
+  sessionStorage.setItem(k, v);
+  try{ localStorage.setItem("st_" + k, v); }catch(e){}
+}
+
+function cancellaStato(){
+  Object.keys(K).forEach(nome => { try{ localStorage.removeItem("st_" + K[nome]); }catch(e){} });
+}
+
+function ripristinaStato(){
+  try{
+    if(sessionStorage.getItem(K.fase)){
+      // sessione viva: allinea la copia stabile (utile subito dopo l'aggiornamento dell'app)
+      Object.keys(K).forEach(nome => {
+        const v = sessionStorage.getItem(K[nome]);
+        if(v !== null) localStorage.setItem("st_" + K[nome], v);
+      });
+      return;
+    }
+    if(!localStorage.getItem("st_" + K.fase)) return;
+    Object.keys(K).forEach(nome => {
+      const v = localStorage.getItem("st_" + K[nome]);
+      if(v !== null) sessionStorage.setItem(K[nome], v);
+    });
+  }catch(e){}
+}
+
+/* =========================
    UI
 ========================= */
 const titleEl = document.getElementById("title");
@@ -965,6 +998,7 @@ function resetUI(){
   btn.disabled=false;
   btn.onclick=null;
   const b2 = document.getElementById("btnDiario"); if(b2) b2.remove();
+  const b3 = document.getElementById("boxEmergenza"); if(b3) b3.remove();
 }
 
 /* =========================
@@ -1032,12 +1066,13 @@ function resetSession(){
   localStorage.removeItem("risposte_preliminare_sessione");
   localStorage.removeItem("diario_audio");   // nuovo partecipante = diario nuovo (il precedente è già nell'archivio)
   sessionStorage.clear();
+  cancellaStato();   // anche il punto raggiunto in memoria stabile
   for(const k in riservaMem) delete riservaMem[k];   // anche la copia di riserva del partecipante precedente
 
   const preSeq = shuffle(eserciziPreliminari.slice());
-  sessionStorage.setItem(K.pre_seq, JSON.stringify(preSeq));
+  statoSet(K.pre_seq, JSON.stringify(preSeq));
 
-  sessionStorage.setItem(K.fase,"pre_start");
+  statoSet(K.fase,"pre_start");
 }
 
 /* =========================
@@ -1045,7 +1080,7 @@ function resetSession(){
 ========================= */
 function renderSetup(){
   resetUI();
-  sessionStorage.setItem(K.fase,"setup");
+  statoSet(K.fase,"setup");
   setTitle("Dati partecipante");
 
   setupBoxEl.style.display="block";
@@ -1080,6 +1115,7 @@ function renderSetup(){
     resetSession();
     renderPreStart();
   };
+  aggiungiBottoniEmergenza(false);
 }
 
 /* =========================
@@ -1106,7 +1142,7 @@ function renderPreStart(){
   btn.textContent="Inizia";
   btn.onclick=()=>{
     preparaAudio();
-    sessionStorage.setItem(K.fase,"pre_ready");
+    statoSet(K.fase,"pre_ready");
     renderPreReady();
   };
 }
@@ -1120,8 +1156,8 @@ function renderPreReady(){
   btn.textContent="Inizia";
   btn.onclick=()=>{
     preparaAudio();
-    sessionStorage.setItem(K.pre_i,"0");
-    sessionStorage.setItem(K.fase,"pre_run");
+    statoSet(K.pre_i,"0");
+    statoSet(K.fase,"pre_run");
     runPre();
   };
 }
@@ -1133,12 +1169,12 @@ function runPre(){
   const i = parseInt(sessionStorage.getItem(K.pre_i)||"0",10);
 
   if(i>=seq.length){
-    sessionStorage.setItem(K.fase,"pre_end");
+    statoSet(K.fase,"pre_end");
     renderPreEnd();
     return;
   }
 
-  sessionStorage.setItem(K.pre_i,String(i+1));
+  statoSet(K.pre_i,String(i+1));
   apriFrase(seq[i]);
 }
 
@@ -1153,10 +1189,10 @@ function renderPreEnd(){
   timeoutFinePre = setTimeout(()=>{
     const seq = buildSequenceByBlocks(16);
 
-    sessionStorage.setItem(K.seq, JSON.stringify(seq));
-    sessionStorage.setItem(K.idx, "0");
-    sessionStorage.setItem(K.pausa, "false");
-    sessionStorage.setItem(K.fase, "test_intro");
+    statoSet(K.seq, JSON.stringify(seq));
+    statoSet(K.idx, "0");
+    statoSet(K.pausa, "false");
+    statoSet(K.fase, "test_intro");
     renderTestIntro();
   }, ATTESA_FINE_PRELIM_MS);
 }
@@ -1170,7 +1206,7 @@ function renderTestIntro(){
   btn.textContent="Inizia";
   btn.onclick=()=>{
     preparaAudio();
-    sessionStorage.setItem(K.fase,"test");
+    statoSet(K.fase,"test");
     runTest();
   };
 }
@@ -1188,7 +1224,7 @@ function renderPausa(){
   // ✅ se la pagina viene ricaricata durante la pausa, il conto alla rovescia continua
   const fineSalvata = parseInt(sessionStorage.getItem(K.fine) || "0", 10);
   const fine = fineSalvata > 0 ? fineSalvata : Date.now() + DURATA_PAUSA_SEC*1000;
-  sessionStorage.setItem(K.fine, String(fine));
+  statoSet(K.fine, String(fine));
   progressEl.textContent = `${Math.max(0, Math.ceil((fine - Date.now())/1000))} s`;
 
   timer = setInterval(()=>{
@@ -1208,8 +1244,8 @@ function renderPausa(){
         btn.disabled = true;
         rinnovaAudio(); paginaNascosta = false;   // dopo la pausa l'audio viene sempre ricreato
         await attendiAudioPronto();   // dopo un blocco schermo l'audio ci mette un attimo a ripartire
-        sessionStorage.setItem(K.pausa, "true");
-        sessionStorage.setItem(K.fase, "test");
+        statoSet(K.pausa, "true");
+        statoSet(K.fase, "test");
         runTest();
       };
     }
@@ -1224,19 +1260,19 @@ function runTest(){
   const idx = parseInt(sessionStorage.getItem(K.idx)||"0",10);
 
   if(seq.length===0 || idx>=seq.length){
-    sessionStorage.setItem(K.fase,"test_end");
+    statoSet(K.fase,"test_end");
     renderTestEnd();
     return;
   }
 
   const metà = Math.floor(seq.length/2);
   if(sessionStorage.getItem(K.pausa)!=="true" && idx>=metà){
-    sessionStorage.setItem(K.fase,"pause");
+    statoSet(K.fase,"pause");
     renderPausa();
     return;
   }
 
-  sessionStorage.setItem(K.idx,String(idx+1));
+  statoSet(K.idx,String(idx+1));
   apriFrase(seq[idx]);
 }
 
@@ -1280,9 +1316,10 @@ function renderRiprendi(){
     const fase = sessionStorage.getItem(K.fase);
     const chiave = (fase==="pre_run") ? K.pre_i : K.idx;
     const i = parseInt(sessionStorage.getItem(chiave)||"0",10);
-    sessionStorage.setItem(chiave, String(Math.max(0,i-1)));
+    statoSet(chiave, String(Math.max(0,i-1)));
     continua();
   };
+  aggiungiBottoniEmergenza(true);
 }
 
 /* =========================
@@ -1326,11 +1363,11 @@ document.getElementById("ovRiprendiBtn").onclick = async () => {
   const fase = sessionStorage.getItem(K.fase);
   if(fase === "pre_run"){
     const i = parseInt(sessionStorage.getItem(K.pre_i) || "0", 10);
-    sessionStorage.setItem(K.pre_i, String(Math.max(0, i - 1)));
+    statoSet(K.pre_i, String(Math.max(0, i - 1)));
     runPre();
   } else if(fase === "test"){
     const i = parseInt(sessionStorage.getItem(K.idx) || "0", 10);
-    sessionStorage.setItem(K.idx, String(Math.max(0, i - 1)));
+    statoSet(K.idx, String(Math.max(0, i - 1)));
     runTest();
   }
 };
@@ -1360,6 +1397,141 @@ document.getElementById("ovRiprendiBtn").onclick = async () => {
     document.body.appendChild(d);
   });
 })();
+
+/* =========================
+   ✅ COPIA DI SICUREZZA SCARICABILE (emergenza)
+   Compare nella schermata dei dati e nella schermata "Riprendi". Scarica TUTTE le risposte presenti nell'app
+   (archivio dei partecipanti + sessione in corso, anche dalla copia di riserva), senza cancellare niente.
+========================= */
+const RE_FRASI_VIDEO_IDX = /^Frase (causale|causativa|passiva|interrogativa negativa)\b/i;
+
+function rtPrincipaleIdx(r){
+  if(r.tempo_da_inizio_audio_ms != null) return { ms: r.tempo_da_inizio_audio_ms, da: "inizio frase" };
+  if(RE_FRASI_VIDEO_IDX.test(r.esercizio || "") && r.tempo_reazione_ms != null)
+    return { ms: r.tempo_reazione_ms, da: "comparsa immagine" };
+  return { ms: null, da: "" };
+}
+
+function raccogliSessioni(){
+  let arch = [];
+  try{ const x = JSON.parse(localStorage.getItem("archivio_sessioni") || "[]"); if(Array.isArray(x)) arch = x; }catch(e){}
+  try{
+    const corrente = leggiSessioneCorrente();
+    if(corrente.risposte || corrente.risposte_preliminare){
+      // non duplicare: dopo una chiusura le stesse risposte possono essere sia nell'archivio (con i dati del
+      // partecipante) sia ancora nella sessione in corso (senza i dati del partecipante)
+      const firmaRisp = x => JSON.stringify([x.risposte_preliminare, x.risposte]);
+      if(!arch.some(a => firmaRisp(a) === firmaRisp(corrente))) arch.push(corrente);
+    }
+  }catch(e){}
+  return arch;
+}
+
+function csvDaSessioni(sessioni){
+  const lista = x => Array.isArray(x) ? x : [];
+  const rows = [["Fase","N","Esercizio","Categoria","Stimolo","Ha_risposto","Risposta","Corretta","Punteggio","RT_ms","RT_misurato_da","Tipo_RT","Durata_audio_ms","Audio_partito","Timestamp","Partecipante","Gruppo","Sesso","Manualita","Eta","Scolarita"]];
+  sessioni.forEach(s => {
+    const p = s.partecipante || {};
+    const fasi = [
+      ["prova preliminare", lista(s.risposte_preliminare)],
+      ["prova", lista(s.risposte).filter(r => r.include_in_punteggio !== false)]
+    ];
+    fasi.forEach(([nomeFase, elenco]) => {
+      let n = 0;
+      elenco.forEach(r => {
+        n++;
+        const rt = rtPrincipaleIdx(r);
+        rows.push([
+          r.fase || nomeFase,
+          n,
+          r.esercizio || "",
+          r.categoria || "",
+          r.stimolo || "",
+          r.ha_risposto === true ? "sì" : (r.ha_risposto === false ? "no" : ""),
+          (r.descrizione_risposta || r.risposta_grezza || ""),
+          r.corretta === true ? "corretto" : (r.corretta === false ? "errato" : ""),
+          r.punteggio != null ? r.punteggio : "",
+          rt.ms != null ? rt.ms : "",
+          rt.da,
+          rt.ms != null ? (r.tipo_rt || "risposta") : "",
+          r.durata_audio_ms != null ? r.durata_audio_ms : "",
+          r.audio_partito === true ? "sì" : (r.audio_partito === false ? "no" : ""),
+          r.timestamp || "",
+          p.numero || "", p.gruppo || "", p.sesso || "", p.manualita || "", p.eta || "", p.scolarita || ""
+        ]);
+      });
+    });
+  });
+  return rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(";")).join("\n");
+}
+
+async function scaricaArchivio(){
+  const sessioni = raccogliSessioni();
+  if(!sessioni.length){ alert("Non ci sono risposte da scaricare."); return; }
+
+  const d = new Date();
+  const due = n => String(n).padStart(2, "0");
+  const stamp = `${d.getFullYear()}-${due(d.getMonth()+1)}-${due(d.getDate())}_${due(d.getHours())}${due(d.getMinutes())}`;
+  const csv = "\uFEFF" + csvDaSessioni(sessioni);
+  const json = JSON.stringify(sessioni, null, 2);
+  const nomeCsv = `copia_sicurezza_${stamp}.csv`;
+  const nomeJson = `copia_sicurezza_${stamp}.json`;
+  const inApp = window.navigator.standalone === true || window.matchMedia("(display-mode: standalone)").matches;
+
+  // app dalla Home: menu di condivisione dell'iPad (Salva su File, Drive, AirDrop...)
+  if(inApp && navigator.canShare){
+    try{
+      const fileCsv = new File([csv], nomeCsv, { type: "text/csv" });
+      const fileJson = new File([json], nomeJson, { type: "application/json" });
+      const entrambi = { files: [fileCsv, fileJson], title: nomeCsv };
+      if(navigator.canShare(entrambi)){ await navigator.share(entrambi); return; }
+      const soloCsv = { files: [fileCsv], title: nomeCsv };
+      if(navigator.canShare(soloCsv)){ await navigator.share(soloCsv); return; }
+    }catch(e){
+      if(e && e.name === "AbortError") return;   // menu chiuso senza salvare
+    }
+  }
+
+  // browser: download diretto
+  [[csv, nomeCsv, "text/csv;charset=utf-8;"], [json, nomeJson, "application/json"]].forEach(([contenuto, nome, tipo], i) => {
+    setTimeout(() => {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([contenuto], { type: tipo }));
+      a.download = nome;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    }, i * 700);
+  });
+}
+
+function annullaSessione(){
+  if(!confirm("Vuoi annullare la sessione in corso e iniziare con un nuovo partecipante?\n\nLe risposte già date restano nella copia di sicurezza (le puoi scaricare dal pulsante «Scarica copia di sicurezza»), ma questa prova ricomincia da zero.")) return;
+  archiviaSessione();   // prima mette al sicuro le risposte della sessione in corso
+  cancellaStato();
+  Object.keys(K).forEach(nome => { try{ sessionStorage.removeItem(K[nome]); }catch(e){} });
+  continua();           // senza punto raggiunto: torna alla schermata dei dati
+}
+
+function aggiungiBottoniEmergenza(conAnnulla){
+  const vecchio = document.getElementById("boxEmergenza");
+  if(vecchio) vecchio.remove();
+  const w = document.createElement("div");
+  w.id = "boxEmergenza";
+  w.style.cssText = "margin-top:34px;display:flex;flex-direction:column;align-items:center;gap:10px;";
+  const crea = (testo, fn) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = testo;
+    b.style.cssText = "min-width:0;max-width:none;width:auto;padding:8px 16px;font-size:14px;border-radius:9px;border:2px solid #999;background:#fafafa;color:#555;";
+    b.onclick = fn;
+    w.appendChild(b);
+  };
+  crea("Scarica copia di sicurezza", scaricaArchivio);
+  if(conAnnulla) crea("Annulla la sessione e ricomincia", annullaSessione);
+  // sotto la riga del pulsante principale (non dentro: la riga e' orizzontale e lo metterebbe di lato)
+  const riga = btn.parentElement;
+  (riga || btn).insertAdjacentElement("afterend", w);
+}
 
 /* =========================
    START
@@ -1393,6 +1565,8 @@ function continua(){
     renderPreStart();
   }
 }
+
+ripristinaStato();   // ✅ se l'app e' stata chiusa o il tablet riavviato, recupera il punto raggiunto
 
 (function(){
   const fase = sessionStorage.getItem(K.fase);
